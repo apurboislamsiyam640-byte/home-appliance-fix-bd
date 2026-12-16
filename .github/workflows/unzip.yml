@@ -1,0 +1,24 @@
+name: Unzip source
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/unzip.yml'
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip and list files
+        run: |
+          unzip -o Home-Appliance-Fix-BD.zip -x "__MACOSX/*" "*/.env" ".env" "*/node_modules/*" "node_modules/*" "*/.git/*" ".git/*" || true
+          find . -maxdepth 4 -type f | sort | head -n 400
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract Home Appliance Fix BD source"
+          git push
