@@ -8,6 +8,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - name: Wait for Vercel deployment from this push
+        run: sleep 75
       - name: Health, register and login test
         run: |
           python3 - <<'PY'
@@ -37,7 +39,7 @@ jobs:
               print(role, 'register', status, 'error=', body.get('error'))
               if status not in (200, 201):
                   failures.append(role + ' register')
-              status, body = call('POST', '/api/auth/login', {'email': email, 'password': password})
+              status, body = call('POST', '/api/auth/login', {'identifier': email, 'password': password})
               print(role, 'login', status, 'error=', body.get('error'))
               if status != 200:
                   failures.append(role + ' login')
