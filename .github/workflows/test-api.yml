@@ -1,0 +1,48 @@
+name: Test live API
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-api.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health, register and login test
+        run: |
+          python3 - <<'PY'
+          import json, os, secrets, sys, time, urllib.error, urllib.request
+          base = 'https://home-appliance-fix-bd.vercel.app'
+          password = secrets.token_urlsafe(18)
+          suffix = str(int(time.time())) + '-' + os.environ.get('GITHUB_RUN_ID', '0')
+          failures = []
+          def call(method, path, data=None):
+              req = urllib.request.Request(base + path, data=json.dumps(data).encode() if data is not None else None, headers={'Content-Type': 'application/json'}, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as response:
+                      return response.status, json.loads(response.read() or b'{}')
+              except urllib.error.HTTPError as error:
+                  try:
+                      return error.code, json.loads(error.read() or b'{}')
+                  except Exception:
+                      return error.code, {}
+          status, body = call('GET', '/health')
+          print('health', status, 'ok=', body.get('ok'))
+          if status != 200 or body.get('ok') is not True:
+              failures.append('health')
+          for role in ('user', 'technician'):
+              email = 'test-' + role + '-' + suffix + '@example.com'
+              payload = {'name': 'Test ' + role.title(), 'email': email, 'password': password, 'role': role, 'district': 'Dhaka', 'area': 'Mirpur', 'trade': 'AC', 'experience': 3}
+              status, body = call('POST', '/api/auth/register', payload)
+              print(role, 'register', status, 'error=', body.get('error'))
+              if status not in (200, 201):
+                  failures.append(role + ' register')
+              status, body = call('POST', '/api/auth/login', {'email': email, 'password': password})
+              print(role, 'login', status, 'error=', body.get('error'))
+              if status != 200:
+                  failures.append(role + ' login')
+          if failures:
+              print('FAILED:', ', '.join(failures))
+              sys.exit(1)
+          print('ALL TESTS PASSED')
+          PY
