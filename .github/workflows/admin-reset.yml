@@ -27,3 +27,4 @@ jobs:
       - name: Health
         if: inputs.mode == 'verify'
         run: curl -s -w "\n%{http_code}\n" https://home-appliance-fix-bd.vercel.app/health
+        
