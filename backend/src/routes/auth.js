@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { query } = require('../db');
 const { signToken, requireAuth } = require('../middleware/auth');
 const { wrap, badRequest, publicUser } = require('../utils');
@@ -118,6 +119,24 @@ router.post(
   wrap(async (req, res) => {
     await markOffline(req.user.id);
     return res.json({ ok: true });
+  })
+);
+
+/** POST /api/auth/admin-reset - one-time, only when ADMIN_RESET_TOKEN env is set.
+ * Header x-reset-token must match. Deletes the ADMIN_EMAIL account so the
+ * owner can re-register. Remove the env var immediately after use. */
+router.post(
+  '/admin-reset',
+  wrap(async (req, res) => {
+    const expected = process.env.ADMIN_RESET_TOKEN || '';
+    const given = String(req.headers['x-reset-token'] || '');
+    if (!expected || !config.adminEmail) return res.status(404).json({ error: 'Not found' });
+    const a = Buffer.from(given), b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    const { rowCount } = await query('DELETE FROM users WHERE lower(email) = $1', [config.adminEmail]);
+    return res.json({ ok: true, deleted: rowCount });
   })
 );
 
