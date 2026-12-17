@@ -1,0 +1,29 @@
+name: Admin reset temporary
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: reset or verify
+        required: true
+        default: reset
+        type: choice
+        options:
+          - reset
+          - verify
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call admin-reset
+        env:
+          RESET_TOKEN: ${{ secrets.ADMIN_RESET_TOKEN }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          echo "mode=$MODE"
+          resp=$(curl -s -w "\n%{http_code}" -X POST https://home-appliance-fix-bd.vercel.app/api/auth/admin-reset -H "x-reset-token: $RESET_TOKEN")
+          echo "$resp"
+          code=$(printf '%s' "$resp" | tail -n 1)
+          if [ "$MODE" = "reset" ]; then [ "$code" = "200" ]; else [ "$code" = "404" ]; fi
+      - name: Health
+        if: inputs.mode == 'verify'
+        run: curl -s -w "\n%{http_code}\n" https://home-appliance-fix-bd.vercel.app/health
